@@ -26,105 +26,89 @@ To Implement ELLIPTIC CURVE CRYPTOGRAPHY(ECC)
 
 ```
 #include <stdio.h>
+typedef struct {
+    long long int x, y;
+} Point;
 
-struct Point
-{
-    int x;
-    int y;
-};
-
-int inverse(int a, int p)
-{
-    a = (a % p + p) % p;
-
-    for(int i = 1; i < p; i++)
-    {
-        if((a * i) % p == 1)
-        {
-            return i;
-        }
+long long int modInverse(long long int a, long long int m) {
+    long long int m0 = m, t, q;
+    long long int x0 = 0, x1 = 1;
+    if (m == 1) return 0;
+    while (a > 1) {
+        q = a / m;
+        t = m;
+        m = a % m, a = t;
+        t = x0;
+        x0 = x1 - q * x0;
+        x1 = t;
     }
-
-    return -1;
+    if (x1 < 0) x1 += m0;
+    return x1;
 }
 
-struct Point add(struct Point P, struct Point Q, int a, int p)
-{
-    struct Point R;
-    int l;
-
-    if(P.x == Q.x && P.y == Q.y)
-    {
-        l = ((3 * P.x * P.x + a) * inverse(2 * P.y, p)) % p;
-    }
-    else
-    {
-        l = ((Q.y - P.y) * inverse(Q.x - P.x, p)) % p;
+Point pointAddition(Point P, Point Q, long long int a, long long int p) {
+    Point R;
+    long long int lambda;
+    
+    if (P.x == Q.x && P.y == Q.y) {
+        lambda = (3 * P.x * P.x + a) * modInverse(2 * P.y, p) % p;
+    } else { 
+        lambda = (Q.y - P.y) * modInverse(Q.x - P.x, p) % p;
     }
 
-    l = (l % p + p) % p;
-
-    R.x = (l * l - P.x - Q.x) % p;
-    R.y = (l * (P.x - R.x) - P.y) % p;
-
-    R.x = (R.x % p + p) % p;
-    R.y = (R.y % p + p) % p;
+    R.x = (lambda * lambda - P.x - Q.x) % p;
+    R.y = (lambda * (P.x - R.x) - P.y) % p;
+    
+    R.x = (R.x + p) % p;
+    R.y = (R.y + p) % p;
 
     return R;
 }
 
-struct Point multiply(struct Point P, int k, int a, int p)
-{
-    struct Point R = P;
-
-    for(int i = 0; i < k - 1; i++)
-    {
-        R = add(R, P, a, p);
+Point scalarMultiplication(Point P, long long int k, long long int a, long long int p) {
+    Point result = P;
+    k--;
+    while (k > 0) {
+        result = pointAddition(result, P, a, p);
+        k--;
     }
 
-    return R;
+    return result;
 }
 
-int main()
-{
-    int p, a;
-    int gx, gy;
-    int RahulVijay, V;
+int main() {
+    long long int p, a, b, privateA, privateB;
+    Point G, publicA, publicB, sharedSecretA, sharedSecretB;
 
-    struct Point G, pubRahulVijay, pubV;
-    struct Point secret1, secret2;
+    printf("Enter the prime number (p): ");
+    scanf("%lld", &p);
+    printf("Enter the curve parameters (a and b) for equation y^2 = x^3 + ax + b: ");
+    scanf("%lld %lld", &a, &b);
+    printf("Enter the base point G (x and y): ");
+    scanf("%lld %lld", &G.x, &G.y);
 
-    printf("ECC Key Exchange\n");
+    printf("Enter Hari's private key: ");
+    scanf("%lld", &privateA);
+    printf("Enter Prasath's private key: ");
+    scanf("%lld", &privateB);
 
-    printf("Enter prime number: ");
-    scanf("%d", &p);
+    publicA = scalarMultiplication(G, privateA, a, p); 
+    publicB = scalarMultiplication(G, privateB, a, p); 
 
-    printf("Enter value of a: ");
-    scanf("%d", &a);
+    printf("Hari's public key: (%lld, %lld)\n", publicA.x, publicA.y);
+    printf("Prasath's public key: (%lld, %lld)\n", publicB.x, publicB.y);
 
-    printf("Enter Gx: ");
-    scanf("%d", &gx);
+    sharedSecretA = scalarMultiplication(publicB, privateA, a, p); 
+    sharedSecretB = scalarMultiplication(publicA, privateB, a, p); 
 
-    printf("Enter Gy: ");
-    scanf("%d", &gy);
+    printf("Shared secret computed by Alice: (%lld, %lld)\n", sharedSecretA.x, sharedSecretA.y);
+    printf("Shared secret computed by Bob: (%lld, %lld)\n", sharedSecretB.x, sharedSecretB.y);
 
-    printf("Enter Rahul Vijay private key: ");
-    scanf("%d", &RahulVijay);
-
-    printf("Enter V private key: ");
-    scanf("%d", &V);
-
-    G.x = gx;
-    G.y = gy;
-
-    pubRahulVijay = multiply(G, RahulVijay, a, p);
-    pubV = multiply(G, V, a, p);
-
-    secret1 = multiply(pubV, RahulVijay, a, p);
-    secret2 = multiply(pubRahulVijay, V, a, p);
-
-    printf("\nShared Secret by Rahul Vijay: (%d, %d)\n", secret1.x, secret1.y);
-    printf("Shared Secret by V: (%d, %d)\n", secret2.x, secret2.y);
+    if (sharedSecretA.x == sharedSecretB.x && sharedSecretA.y == sharedSecretB.y) {
+        printf("Key exchange successful. Both shared secrets match!\n");
+    } else {
+        printf("Key exchange failed. Shared secrets do not match.\n");
+    }
 
     return 0;
 }
@@ -133,8 +117,9 @@ int main()
 
 ## Output:
 
-<img width="1864" height="914" alt="image" src="https://github.com/user-attachments/assets/73b0be2a-57d3-4609-9205-f93414d47c90" />
 
+
+<img width="1004" height="443" alt="image" src="https://github.com/user-attachments/assets/3eeec084-8ab7-4805-8a1d-637c9f7e8070" />
 
 
 ## Result:
